@@ -1,0 +1,110 @@
+@import 'leaflet/dist/leaflet.css';
+@import 'leaflet.markercluster/dist/MarkerCluster.css';
+@import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple HIG Glassmorphism Surfaces */
+.glass-panel {
+  @apply bg-white/80 dark:bg-[#101A2A]/[0.82] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-glass;
+}
+
+.glass-card {
+  @apply bg-white/90 dark:bg-[#17243A]/80 backdrop-blur-lg border border-slate-200/75 dark:border-white/[0.08] rounded-2xl shadow-soft;
+}
+
+.glass-pill {
+  @apply bg-white/85 dark:bg-[#101A2A]/[0.88] backdrop-blur-xl border border-slate-200/80 dark:border-white/[0.12] shadow-lg;
+}
+
+/* Custom Leaflet dark/apple aesthetics */
+.leaflet-container {
+  background: #0b1220 !important;
+  font-family: 'Inter', -apple-system, sans-serif !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(11, 18, 32, 0.65) !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  backdrop-filter: blur(8px);
+  border-top-left-radius: 8px;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #70b5ff !important;
+}
+
+.turbine-cluster-badge {
+  background: rgba(0, 122, 255, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  border-radius: 9999px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 122, 255, 0.45);
+}
+
+/* Scrollbar minimalis macOS */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+/* Institutional A4 Print Mode — Tanpa sidebar, navbar, dan tombol */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .a4-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+}

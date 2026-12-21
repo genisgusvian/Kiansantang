@@ -1,0 +1,111 @@
+[
+  {
+    "id": "kiansantang-tab-1",
+    "type": "tab",
+    "label": "KIANSANTANG \u2014 CITA ITB Wind Telemetry",
+    "disabled": false,
+    "info": "Alur integrasi MQTT ESP32 -> Validasi & Normalisasi -> Webhook Backend KIANSANTANG (Anti-duplikasi)."
+  },
+  {
+    "id": "mqtt-broker-cita",
+    "type": "mqtt-broker",
+    "name": "MQTT Broker CITA ITB",
+    "broker": "citaitb.com",
+    "port": "1883",
+    "clientid": "nodered-kiansantang-bridge",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  },
+  {
+    "id": "mqtt-in-turbin",
+    "type": "mqtt in",
+    "z": "kiansantang-tab-1",
+    "name": "Subscribe TurbinAngin/#",
+    "topic": "TurbinAngin/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "mqtt-broker-cita",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 160,
+    "y": 140,
+    "wires": [
+      [
+        "fn-validate-normalize"
+      ]
+    ]
+  },
+  {
+    "id": "fn-validate-normalize",
+    "type": "function",
+    "z": "kiansantang-tab-1",
+    "name": "Validate & Normalize Telemetry",
+    "func": "let data = msg.payload;\nif (typeof data === 'string') {\n    try { data = JSON.parse(data); } catch (e) { node.error('Invalid JSON payload', msg); return null; }\n}\nconst turbineId = data.turbine_id || data.id || (msg.topic ? msg.topic.split('/').pop() : null);\nif (!turbineId) { node.warn('Missing turbine_id'); return null; }\nconst num = (v) => (v !== undefined && v !== null && !isNaN(Number(v)) ? Number(v) : null);\nconst voltage = num(data.voltage ?? data.V);\nconst current = num(data.current ?? data.I);\nlet power = num(data.power ?? data.P);\nif (power === null && voltage !== null && current !== null) {\n    power = Number((voltage * current).toFixed(2));\n}\nmsg.headers = {\n    'Content-Type': 'application/json',\n    'X-Webhook-Secret': env.get('WEBHOOK_SHARED_SECRET') || 'change-me-nodered-webhook-secret'\n};\nmsg.payload = {\n    turbine_id: String(turbineId).trim(),\n    timestamp: data.timestamp || new Date().toISOString(),\n    voltage,\n    current,\n    power,\n    wind_speed: num(data.wind_speed ?? data.wind),\n    rpm: num(data.rpm ?? data.RPM),\n    energy_kwh: num(data.energy_kwh ?? data.energy),\n    temperature: num(data.temperature ?? data.temp),\n    humidity: num(data.humidity ?? data.hum),\n    pressure: num(data.pressure),\n    status: data.status || 'online',\n    source: 'nodered_webhook'\n};\nreturn msg;",
+    "outputs": 1,
+    "x": 430,
+    "y": 140,
+    "wires": [
+      [
+        "http-post-kiansantang",
+        "debug-telemetry"
+      ]
+    ]
+  },
+  {
+    "id": "http-post-kiansantang",
+    "type": "http request",
+    "z": "kiansantang-tab-1",
+    "name": "POST to KIANSANTANG Webhook",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://kiansantang-backend:4000/api/telemetry/webhook",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 720,
+    "y": 140,
+    "wires": [
+      [
+        "debug-response"
+      ]
+    ]
+  },
+  {
+    "id": "debug-telemetry",
+    "type": "debug",
+    "z": "kiansantang-tab-1",
+    "name": "Normalized Payload",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "x": 690,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "debug-response",
+    "type": "debug",
+    "z": "kiansantang-tab-1",
+    "name": "API Response",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "x": 960,
+    "y": 140,
+    "wires": []
+  }
+]
