@@ -12,9 +12,24 @@ declare global {
   }
 }
 
+export function extractBearerToken(authHeader?: string): string | null {
+  if (!authHeader || typeof authHeader !== 'string') return null;
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    const token = authHeader.slice(7).trim();
+    return token.length > 0 ? token : null;
+  }
+  return null;
+}
+
 export async function attachSession(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
-    const sid = req.cookies?.[SESSION_COOKIE_NAME];
+    const cookieSid = req.cookies?.[SESSION_COOKIE_NAME];
+    const bearerSid = extractBearerToken(req.headers.authorization);
+    const exportQuerySid =
+      req.method === 'GET' && req.path.includes('/export') && typeof req.query?.token === 'string'
+        ? req.query.token
+        : null;
+    const sid = (typeof cookieSid === 'string' && cookieSid) ? cookieSid : (bearerSid || exportQuerySid);
     if (!sid || typeof sid !== 'string') {
       return next();
     }

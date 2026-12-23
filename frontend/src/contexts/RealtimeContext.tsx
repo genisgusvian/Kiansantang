@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { apiRequest } from '../services/api';
+import { apiRequest, getWsUrl } from '../services/api';
 import { GlobalSummary, NotificationItem, TelemetryPoint, TurbineItem } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -142,8 +142,7 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const connectWs = () => {
       if (!active) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = import.meta.env.VITE_WS_URL || `${protocol}//${window.location.host}/ws`;
+      const wsUrl = getWsUrl();
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 

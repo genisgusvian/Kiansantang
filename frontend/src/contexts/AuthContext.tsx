@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiRequest, setCsrfToken } from '../services/api';
+import { apiRequest, setCsrfToken, setSessionToken } from '../services/api';
 import { PlatformIdentity, RoleCode, UserProfile } from '../types';
 
 const DEFAULT_IDENTITY: PlatformIdentity = {
@@ -68,20 +68,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshIdentity]);
 
   const login = async (username: string, password: string, rememberMe: boolean) => {
-    const res = await apiRequest<{ user: UserProfile; csrfToken: string }>('/auth/login', {
+    const res = await apiRequest<{ user: UserProfile; csrfToken: string; sessionToken?: string }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password, rememberMe }),
     });
     setCsrfToken(res.csrfToken);
+    if (res.sessionToken) setSessionToken(res.sessionToken);
     setUser(res.user);
   };
 
   const loginAsGuest = async () => {
-    const res = await apiRequest<{ user: UserProfile; csrfToken: string }>('/auth/guest', {
+    const res = await apiRequest<{ user: UserProfile; csrfToken: string; sessionToken?: string }>('/auth/guest', {
       method: 'POST',
       body: JSON.stringify({}),
     });
     setCsrfToken(res.csrfToken);
+    if (res.sessionToken) setSessionToken(res.sessionToken);
     setUser(res.user);
   };
 
@@ -90,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await apiRequest('/auth/logout', { method: 'POST' });
     } finally {
       setCsrfToken('');
+      setSessionToken('');
       setUser(null);
     }
   };

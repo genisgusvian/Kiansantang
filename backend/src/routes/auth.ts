@@ -126,6 +126,7 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
       allowedTurbineIds: user.allowed_turbine_ids,
     },
     csrfToken,
+    sessionToken: sid,
   });
 });
 
@@ -152,6 +153,7 @@ router.post('/guest', loginRateLimiter, async (req: Request, res: Response) => {
       allowedTurbineIds: null,
     },
     csrfToken,
+    sessionToken: sid,
   });
 });
 

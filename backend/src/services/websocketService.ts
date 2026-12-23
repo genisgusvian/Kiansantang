@@ -27,7 +27,16 @@ class WebSocketHub {
             return [c.slice(0, idx).trim(), decodeURIComponent(c.slice(idx + 1).trim())];
           })
         );
-        const sid = cookies[SESSION_COOKIE_NAME];
+        let queryToken = '';
+        if (req.url) {
+          try {
+            const parsedUrl = new URL(req.url, 'http://localhost');
+            queryToken = parsedUrl.searchParams.get('token') || '';
+          } catch {
+            // ignore malformed url
+          }
+        }
+        const sid = cookies[SESSION_COOKIE_NAME] || queryToken;
         if (!sid) {
           ws.close(4401, 'Unauthorized');
           return;

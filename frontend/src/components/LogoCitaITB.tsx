@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { resolveAssetUrl } from '../services/api';
 
 interface LogoCitaITBProps {
   size?: 'sm' | 'md' | 'lg';
@@ -15,7 +16,7 @@ export const LogoCitaITB: React.FC<LogoCitaITBProps> = ({
   className = '',
 }) => {
   const { identity } = useAuth();
-  const logoSrc = identity.logo_url || DEFAULT_LOGO_URL;
+  const logoSrc = resolveAssetUrl(identity.logo_url) || DEFAULT_LOGO_URL;
   const imgClass =
     size === 'sm'
       ? 'h-5 max-w-[96px]'

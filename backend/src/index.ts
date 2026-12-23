@@ -37,9 +37,32 @@ async function main() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
+  const allowedOrigins = new Set([
+    ...env.frontendUrl.split(',').map((o) => o.trim()).filter(Boolean),
+    'https://kiansantang.citaitb.web.id',
+    'http://kiansantang.citaitb.web.id',
+    'capacitor://localhost',
+    'ionic://localhost',
+    'http://localhost',
+    'https://localhost',
+    'http://localhost:5173',
+  ]);
+
   app.use(
     cors({
-      origin: env.frontendUrl,
+      origin: (origin, callback) => {
+        // Allow requests with no origin (native mobile HTTP clients, curl) or whitelisted web/Capacitor origins
+        if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+          callback(null, true);
+          return;
+        }
+        // Also allow localhost on any port during development
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
     })
   );

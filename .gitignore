@@ -29,3 +29,6 @@ nginx/ssl/*
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Compiled mobile binary outputs
+mobile-builds/

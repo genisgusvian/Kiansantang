@@ -208,85 +208,93 @@ export const TurbineMap: React.FC<TurbineMapProps> = ({
     <div ref={mapWrapperRef} className={`relative overflow-hidden ${className}`}>
       <div ref={containerRef} className="h-full w-full z-0" />
 
-      {/* Top-Left Apple Maps Style Search Pill */}
-      <div className="absolute top-4 left-4 z-[400] w-64 sm:w-72">
-        <div className="glass-pill rounded-2xl flex items-center px-3 py-2 gap-2">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari turbin atau lokasi..."
-            className="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
-              <X className="w-3.5 h-3.5" />
-            </button>
+      {/* Top Bar: Responsive Search Pill & Layer Switcher */}
+      <div className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-[400] flex items-start justify-between gap-2 pointer-events-none">
+        {/* Top-Left Apple Maps Style Search Pill */}
+        <div className="flex-1 max-w-[230px] sm:max-w-[288px] pointer-events-auto">
+          <div className="glass-pill rounded-2xl flex items-center px-3 py-2 gap-2">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari turbin..."
+              className="w-full bg-transparent text-xs sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+              style={{ fontSize: '13px' }}
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {filteredSearch.length > 0 && (
+            <div className="mt-1.5 glass-panel rounded-2xl p-1.5 space-y-1">
+              {filteredSearch.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => {
+                    onSelectTurbine(t.id);
+                    setSearchQuery('');
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left text-xs hover:bg-appleBlue/15 transition"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{t.name} ({t.turbine_code})</div>
+                    <div className="text-[10px] text-slate-400">{t.location_name}</div>
+                  </div>
+                  <MapPin className="w-3.5 h-3.5 text-appleBlue shrink-0" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
-        {filteredSearch.length > 0 && (
-          <div className="mt-1.5 glass-panel rounded-2xl p-1.5 space-y-1">
-            {filteredSearch.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => {
-                  onSelectTurbine(t.id);
-                  setSearchQuery('');
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left text-xs hover:bg-appleBlue/15 transition"
-              >
-                <div>
-                  <div className="font-semibold text-slate-900 dark:text-white">{t.name} ({t.turbine_code})</div>
-                  <div className="text-[10px] text-slate-400">{t.location_name}</div>
-                </div>
-                <MapPin className="w-3.5 h-3.5 text-appleBlue shrink-0" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
-      {/* Top-Right Apple Maps Style Layer Switcher (Standard / Dark / Satellite / Terrain) */}
-      <div className="absolute top-4 right-4 z-[400] flex flex-col items-end gap-2">
-        <button
-          onClick={() => setStyleMenuOpen((v) => !v)}
-          className="glass-pill px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-white hover:border-appleBlue/50 transition"
-        >
-          <Layers className="w-4 h-4 text-appleBlue" />
-          <span>{TILE_LAYERS[mapStyle].label}</span>
-        </button>
+        {/* Top-Right Apple Maps Style Layer Switcher (Standard / Dark / Satellite / Terrain) */}
+        <div className="flex flex-col items-end gap-2 pointer-events-auto shrink-0">
+          <button
+            onClick={() => setStyleMenuOpen((v) => !v)}
+            className="glass-pill px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 sm:gap-2 text-xs font-medium text-slate-800 dark:text-white hover:border-appleBlue/50 transition"
+          >
+            <Layers className="w-4 h-4 text-appleBlue" />
+            <span>{TILE_LAYERS[mapStyle].label}</span>
+          </button>
 
-        {styleMenuOpen && (
-          <div className="glass-panel rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {(Object.keys(TILE_LAYERS) as MapStyleKey[]).map((key) => {
-              const item = TILE_LAYERS[key];
-              const active = mapStyle === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => {
-                    setMapStyle(key);
-                    setStyleMenuOpen(false);
-                  }}
-                  className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition ${
-                    active ? 'ring-2 ring-appleBlue bg-appleBlue/10' : 'hover:bg-white/10'
-                  }`}
-                >
-                  <div
-                    className="w-14 h-10 rounded-lg border border-white/20"
-                    style={{ background: item.previewBg }}
-                  />
-                  <span className="text-[11px] font-medium text-slate-800 dark:text-slate-100">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          {styleMenuOpen && (
+            <div className="glass-panel rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(Object.keys(TILE_LAYERS) as MapStyleKey[]).map((key) => {
+                const item = TILE_LAYERS[key];
+                const active = mapStyle === key;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setMapStyle(key);
+                      setStyleMenuOpen(false);
+                    }}
+                    className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition ${
+                      active ? 'ring-2 ring-appleBlue bg-appleBlue/10' : 'hover:bg-white/10'
+                    }`}
+                  >
+                    <div
+                      className="w-14 h-10 rounded-lg border border-white/20"
+                      style={{ background: item.previewBg }}
+                    />
+                    <span className="text-[11px] font-medium text-slate-800 dark:text-slate-100">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bottom-Right Vertical Apple Maps Controls */}
-      <div className="absolute bottom-6 right-4 z-[400] flex flex-col gap-2">
+      <div
+        className={`absolute right-3 sm:right-4 z-[400] flex flex-col gap-2 transition-all ${
+          selectedTurbine ? 'bottom-[232px] sm:bottom-6' : 'bottom-4 sm:bottom-6'
+        }`}
+      >
         <div className="glass-pill rounded-xl overflow-hidden flex flex-col divide-y divide-slate-200/70 dark:divide-white/10">
           <button
             onClick={() => mapRef.current?.zoomIn()}
@@ -321,7 +329,7 @@ export const TurbineMap: React.FC<TurbineMapProps> = ({
 
       {/* Floating Information Card saat marker diklik */}
       {selectedTurbine && (
-        <div className="absolute bottom-6 left-4 z-[400] w-[310px] sm:w-[348px] glass-panel rounded-2xl p-4">
+        <div className="absolute inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-6 sm:left-4 z-[405] sm:w-[348px] glass-panel rounded-2xl p-3.5 sm:p-4">
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
               <div className="flex items-center gap-2">

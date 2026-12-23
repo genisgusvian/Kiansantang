@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KIANSANTANG</string>
+    <string name="title_activity_main">KIANSANTANG</string>
+    <string name="package_name">id.ac.itb.cita.kiansantang</string>
+    <string name="custom_url_scheme">id.ac.itb.cita.kiansantang</string>
+</resources>

@@ -50,10 +50,10 @@ const DashboardLayout: React.FC<{ children: React.ReactNode; hideFooter?: boolea
         <Header />
         <main className="flex-1">{children}</main>
         {!hideFooter && (
-          <footer className="no-print px-6 py-4 border-t border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <footer className="no-print px-4 sm:px-6 py-4 mb-[calc(60px+env(safe-area-inset-bottom,0px))] md:mb-0 border-t border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
             <div className="flex items-center gap-2.5">
               <LogoCitaITB size="sm" />
-              <span>{identity.institution}</span>
+              <span className="line-clamp-1">{identity.institution}</span>
             </div>
             <span>{identity.platform_name} · “{identity.tagline_primary}”</span>
           </footer>

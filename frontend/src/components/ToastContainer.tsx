@@ -7,7 +7,7 @@ export const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useRealtime();
 
   return (
-    <div className="no-print fixed bottom-20 md:bottom-5 right-4 z-50 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]">
+    <div className="no-print fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-3 sm:right-4 z-50 flex flex-col gap-2 w-80 max-w-[calc(100vw-1.5rem)]">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div
