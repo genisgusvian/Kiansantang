@@ -1,13 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { SplashScreen } from '@capacitor/splash-screen';
 
 /**
  * Inisialisasi integrasi native Capacitor untuk Android & iOS:
  * - Mengatur warna Status Bar gelap (#0B1220) selaras tema KIANSANTANG
  * - Menangani tombol Back fisik/gesture pada Android agar kembali ke halaman sebelumnya
- * - Menyembunyikan Splash Screen setelah React siap
  */
 export async function initNativeShell(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
@@ -31,11 +29,5 @@ export async function initNativeShell(): Promise<void> {
     });
   } catch {
     // Abaikan bila gagal mendaftarkan listener
-  }
-
-  try {
-    await SplashScreen.hide();
-  } catch {
-    // Abaikan bila splash screen sudah tertutup otomatis
   }
 }

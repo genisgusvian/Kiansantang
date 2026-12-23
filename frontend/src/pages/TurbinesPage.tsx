@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useRealtime } from '../contexts/RealtimeContext';
 import { useAuth } from '../contexts/AuthContext';
-import { apiRequest, resolveAssetUrl } from '../services/api';
+import { apiRequest } from '../services/api';
 import { TurbineItem } from '../types';
 import { CoordinatePickerModal } from '../components/CoordinatePickerModal';
 import { formatPowerAuto, formatNum } from '../utils/format';
@@ -169,7 +169,7 @@ export const TurbinesPage: React.FC = () => {
           <div key={t.id} className="glass-card overflow-hidden flex flex-col">
             <div className="h-36 bg-slate-900/70 relative flex items-center justify-center overflow-hidden">
               {t.photo_url ? (
-                <img src={resolveAssetUrl(t.photo_url) || t.photo_url} alt={t.name} className="w-full h-full object-cover" />
+                <img src={t.photo_url} alt={t.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center text-slate-500">
                   <Wind className="w-10 h-10 text-windCyan/40" />

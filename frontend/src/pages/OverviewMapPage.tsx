@@ -11,7 +11,6 @@ import {
   Database,
   AlertTriangle,
   Award,
-  X,
 } from 'lucide-react';
 import { useRealtime } from '../contexts/RealtimeContext';
 import { TurbineMap } from '../components/TurbineMap';
@@ -22,14 +21,10 @@ interface OverviewMapPageProps {
   mapOnly?: boolean;
 }
 
-function isDesktopViewport(): boolean {
-  return typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
-}
-
 export const OverviewMapPage: React.FC<OverviewMapPageProps> = ({ mapOnly = false }) => {
   const { turbines, summary, selectedTurbineId, setSelectedTurbineId, liveSeriesByTurbine } = useRealtime();
-  const [rightPanelOpen, setRightPanelOpen] = useState(() => !mapOnly && isDesktopViewport());
-  const [trendOpen, setTrendOpen] = useState(() => !mapOnly && isDesktopViewport());
+  const [rightPanelOpen, setRightPanelOpen] = useState(!mapOnly);
+  const [trendOpen, setTrendOpen] = useState(!mapOnly);
 
   const activeSeries = useMemo(() => {
     const targetId = selectedTurbineId || turbines[0]?.id;
@@ -43,11 +38,11 @@ export const OverviewMapPage: React.FC<OverviewMapPageProps> = ({ mapOnly = fals
     return {
       tooltip: { trigger: 'axis' },
       legend: { top: 0, textStyle: { fontSize: 11 } },
-      grid: { left: 42, right: 42, top: 32, bottom: 24 },
+      grid: { left: 46, right: 46, top: 32, bottom: 26 },
       xAxis: { type: 'category', data: times, axisLabel: { fontSize: 10 } },
       yAxis: [
-        { type: 'value', name: 'V', axisLabel: { fontSize: 10 } },
-        { type: 'value', name: 'A', axisLabel: { fontSize: 10 } },
+        { type: 'value', name: 'Tegangan (V)', axisLabel: { fontSize: 10 } },
+        { type: 'value', name: 'Arus (A)', axisLabel: { fontSize: 10 } },
       ],
       series: [
         {
@@ -75,76 +70,40 @@ export const OverviewMapPage: React.FC<OverviewMapPageProps> = ({ mapOnly = fals
   }, [activeSeries]);
 
   return (
-    <div className="relative h-[calc(100dvh-3.5rem-60px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:h-[calc(100dvh-4rem-60px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] md:h-[calc(100dvh-4rem)] w-full flex flex-col overflow-hidden">
+    <div className="relative h-[calc(100vh-4rem)] w-full flex flex-col overflow-hidden">
       {/* Main Dominant Interactive Map Area */}
-      <div className="relative flex-1 min-h-[260px]">
+      <div className="relative flex-1 min-h-[420px]">
         <TurbineMap
           turbines={turbines}
           selectedTurbineId={selectedTurbineId}
-          onSelectTurbine={(id) => {
-            setSelectedTurbineId(id);
-            if (id && !isDesktopViewport()) {
-              setRightPanelOpen(false);
-            }
-          }}
+          onSelectTurbine={setSelectedTurbineId}
           className="h-full w-full"
         />
 
-        {/* Mobile Quick KPI Summary Pill (Tap to open full summary sheet) */}
-        {!rightPanelOpen && (
-          <button
-            onClick={() => {
-              if (!isDesktopViewport()) setSelectedTurbineId(null);
-              setRightPanelOpen(true);
-            }}
-            className="md:hidden absolute top-14 left-3 right-3 z-[385] glass-pill px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px] active:scale-[0.99] transition"
-          >
-            <span className="inline-flex items-center gap-1.5 font-semibold text-sysGreen shrink-0">
-              <span className="w-2 h-2 rounded-full bg-sysGreen animate-pulse" />
-              {summary?.online_turbines ?? 0}/{summary?.total_turbines ?? 0} On
-            </span>
-            <span className="truncate font-semibold tabular-nums text-slate-800 dark:text-white">
-              <span className="text-indigo-400">{formatNum(summary?.total_voltage_v, 1, 'V')}</span>
-              <span className="mx-1.5 text-slate-400">·</span>
-              <span className="text-warnAmber">{formatNum(summary?.total_current_a, 2, 'A')}</span>
-            </span>
-            <span className="text-[10px] font-semibold text-appleBlue shrink-0">Ringkasan ›</span>
-          </button>
-        )}
-
-        {/* Desktop Toggle Right Floating Panel Button */}
+        {/* Toggle Right Floating Panel Button */}
         <button
           onClick={() => setRightPanelOpen((v) => !v)}
-          className="hidden md:flex absolute top-16 right-4 z-[400] glass-pill px-3 py-2 rounded-xl items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-white hover:border-appleBlue/50 transition"
+          className="absolute top-16 right-4 z-[400] glass-pill px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-white hover:border-appleBlue/50 transition"
         >
           {rightPanelOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
-          <span>{rightPanelOpen ? 'Sembunyikan Panel' : 'Panel Ringkasan'}</span>
+          <span className="hidden sm:inline">{rightPanelOpen ? 'Sembunyikan Panel' : 'Panel Ringkasan'}</span>
         </button>
 
-        {/* Right Floating Monitoring Summary Panel (Bottom-Sheet on Mobile, Floating Right Card on Desktop) */}
+        {/* Right Floating Monitoring Summary Panel */}
         {rightPanelOpen && (
-          <aside className="absolute inset-x-2.5 bottom-2.5 max-h-[70%] md:inset-x-auto md:max-h-none md:top-28 md:right-4 md:bottom-6 z-[410] md:w-[356px] glass-panel rounded-2xl flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
-              <div className="min-w-0">
+          <aside className="absolute top-28 right-4 bottom-6 z-[390] w-[320px] sm:w-[356px] max-w-[calc(100vw-2rem)] glass-panel rounded-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between">
+              <div>
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Global Monitoring Summary
                 </h2>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-[11px] text-slate-400">
                   Terakhir diterima: {formatWIB(summary?.last_data_received_at, false)}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sysGreen/15 text-sysGreen">
-                  {summary?.online_turbines ?? 0}/{summary?.total_turbines ?? 0} Online
-                </span>
-                <button
-                  onClick={() => setRightPanelOpen(false)}
-                  className="md:hidden p-1.5 rounded-lg bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                  aria-label="Tutup Ringkasan"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sysGreen/15 text-sysGreen">
+                {summary?.online_turbines ?? 0}/{summary?.total_turbines ?? 0} Online
+              </span>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
@@ -242,10 +201,7 @@ export const OverviewMapPage: React.FC<OverviewMapPageProps> = ({ mapOnly = fals
                     return (
                       <button
                         key={t.id}
-                        onClick={() => {
-                          setSelectedTurbineId(t.id);
-                          if (!isDesktopViewport()) setRightPanelOpen(false);
-                        }}
+                        onClick={() => setSelectedTurbineId(t.id)}
                         className={`w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${
                           selectedTurbineId === t.id
                             ? 'bg-appleBlue/12 border-appleBlue/40'
@@ -283,23 +239,23 @@ export const OverviewMapPage: React.FC<OverviewMapPageProps> = ({ mapOnly = fals
         <div className="border-t border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#0B1220]/95 backdrop-blur-xl z-10">
           <button
             onClick={() => setTrendOpen((v) => !v)}
-            className="w-full px-3.5 sm:px-4 py-2.5 sm:py-2 flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
+            className="w-full px-4 py-2 flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
           >
-            <span className="flex items-center gap-2 min-w-0">
-              <Activity className="w-4 h-4 text-windCyan shrink-0" />
-              <span className="truncate">
+            <span className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-windCyan" />
+              <span>
                 Tren Realtime — {activeTurbine ? `${activeTurbine.name} (${activeTurbine.turbine_code})` : 'Pilih Turbin'}
               </span>
             </span>
-            {trendOpen ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronUp className="w-4 h-4 shrink-0" />}
+            {trendOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </button>
           {trendOpen && (
-            <div className="px-3 sm:px-4 pb-2.5 sm:pb-3">
+            <div className="px-4 pb-3">
               <TelemetryChart
                 title="Tegangan & Arus (15 Menit Terakhir)"
                 option={trendOption}
-                height="155px"
-                className="!p-2.5 sm:!p-3"
+                height="165px"
+                className="!p-3"
               />
             </div>
           )}
