@@ -508,17 +508,19 @@ router.get('/overview', requireAuth, async (req: Request, res: Response) => {
 
   const isOnline = latestSeenAt ? Date.now() - new Date(latestSeenAt).getTime() <= 120_000 : false;
 
+  const bucketSec = minutes <= 15 ? 15 : minutes <= 60 ? 60 : minutes <= 360 ? 300 : minutes <= 1440 ? 900 : 3600;
+
   const seriesRes = await query<WeatherReadingRow>(
-    `SELECT recorded_at,
+    `SELECT to_timestamp(floor(extract(epoch from recorded_at) / ${bucketSec}) * ${bucketSec}) AT TIME ZONE 'UTC' AS recorded_at,
             raw_payload->>'topic' AS topic,
-            wind_speed,
-            temperature,
-            humidity,
-            pressure,
-            raw_payload->>'wind_direction_deg' AS wind_dir_raw,
-            raw_payload->>'rainfall_mm' AS rainfall_raw,
-            raw_payload->>'noise_db' AS noise_raw,
-            COALESCE(raw_payload->>'wind_speed', raw_payload->>'wind_speed_station') AS wind_station_raw
+            AVG(wind_speed)::float AS wind_speed,
+            AVG(temperature)::float AS temperature,
+            AVG(humidity)::float AS humidity,
+            AVG(pressure)::float AS pressure,
+            AVG(NULLIF(raw_payload->>'wind_direction_deg', '')::float)::text AS wind_dir_raw,
+            AVG(NULLIF(raw_payload->>'rainfall_mm', '')::float)::text AS rainfall_raw,
+            AVG(NULLIF(raw_payload->>'noise_db', '')::float)::text AS noise_raw,
+            AVG(NULLIF(COALESCE(raw_payload->>'wind_speed', raw_payload->>'wind_speed_station'), '')::float)::text AS wind_station_raw
      FROM sensor_readings
      WHERE is_demo = $1
        AND recorded_at >= NOW() - ($2 || ' minutes')::interval
@@ -530,12 +532,11 @@ router.get('/overview', requireAuth, async (req: Request, res: Response) => {
          'TurbinAngin/rainfall',
          'TurbinAngin/noise'
        )
-     ORDER BY recorded_at ASC
-     LIMIT 8000`,
+     GROUP BY 1, 2
+     ORDER BY 1 ASC
+     LIMIT 6000`,
     [isDemo, String(minutes)]
   );
-
-  const bucketSec = minutes <= 15 ? 15 : minutes <= 60 ? 60 : minutes <= 360 ? 300 : minutes <= 1440 ? 900 : 3600;
   const buckets = new Map<
     number,
     {

@@ -70,8 +70,12 @@ export const ReportCenterPage: React.FC = () => {
   const [reportType, setReportType] = useState<'daily' | 'weekly' | 'monthly' | 'annual' | 'custom' | 'comparison'>('daily');
   const [title, setTitle] = useState('Laporan Monitoring dan Evaluasi Performa Turbin Angin');
   const [selectedIds, setSelectedIds] = useState<string[]>(() => (turbines[0] ? [turbines[0].id] : []));
-  const [from, setFrom] = useState(() => new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 16));
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 16));
+  const toLocalDt = (d: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const [from, setFrom] = useState(() => toLocalDt(new Date(Date.now() - 24 * 3600 * 1000)));
+  const [to, setTo] = useState(() => toLocalDt(new Date()));
   const [dataScope, setDataScope] = useState<'demo' | 'actual'>(summary?.demo_mode ? 'demo' : 'actual');
   const [report, setReport] = useState<GeneratedReportPayload | null>(null);
   const [generating, setGenerating] = useState(false);

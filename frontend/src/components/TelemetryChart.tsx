@@ -31,8 +31,14 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
 
     const handleResize = () => chart.resize();
     window.addEventListener('resize', handleResize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => chart.resize());
+      ro.observe(containerRef.current);
+    }
     return () => {
       window.removeEventListener('resize', handleResize);
+      ro?.disconnect();
       chart.dispose();
       chartRef.current = null;
     };

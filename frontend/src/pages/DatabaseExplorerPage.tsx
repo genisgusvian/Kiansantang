@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Database, RefreshCw, Download, FileSpreadsheet, Search, Table2, Layers, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Database, RefreshCw, Download, FileSpreadsheet, Search, Table2, Layers, ChevronLeft, ChevronRight, HardDriveDownload, ShieldCheck } from 'lucide-react';
 import { apiRequest, getExportUrl } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useRealtime } from '../contexts/RealtimeContext';
 import { formatNum, formatWIB } from '../utils/format';
+
+interface BackupItem {
+  filename: string;
+  size_bytes: number;
+  created_at: string;
+}
 
 interface DbRow {
   id: number;
@@ -20,8 +27,10 @@ interface DbRow {
 }
 
 export const DatabaseExplorerPage: React.FC = () => {
-  const { turbines, summary } = useRealtime();
-  const [tab, setTab] = useState<'records' | 'schema'>('records');
+  const { user } = useAuth();
+  const { turbines, summary, pushToast } = useRealtime();
+  const isAdmin = user?.role === 'super_admin';
+  const [tab, setTab] = useState<'records' | 'schema' | 'backup'>('records');
   const [rows, setRows] = useState<DbRow[]>([]);
   const [total, setTotal] = useState(0);
   const [readOnly, setReadOnly] = useState(true);
@@ -33,6 +42,41 @@ export const DatabaseExplorerPage: React.FC = () => {
   const [sortBy, setSortBy] = useState('recorded_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [schema, setSchema] = useState<Record<string, { column_name: string; data_type: string; is_nullable: string }[]>>({});
+  const [backups, setBackups] = useState<BackupItem[]>([]);
+  const [creatingBackup, setCreatingBackup] = useState(false);
+
+  const fetchBackups = async () => {
+    if (!isAdmin) return;
+    try {
+      const res = await apiRequest<{ backups: BackupItem[] }>('/database/backups');
+      setBackups(res.backups);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCreateBackup = async () => {
+    setCreatingBackup(true);
+    try {
+      const res = await apiRequest<{ filename: string; rows_count: number; size_bytes: number }>('/database/backup/create', {
+        method: 'POST',
+      });
+      pushToast({
+        severity: 'normal',
+        title: 'Backup Database Berhasil',
+        message: `${res.filename} (${res.rows_count.toLocaleString('id-ID')} baris) tersimpan di server.`,
+      });
+      await fetchBackups();
+    } catch (err) {
+      pushToast({
+        severity: 'critical',
+        title: 'Gagal Membuat Backup',
+        message: (err as Error).message,
+      });
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
 
   const fetchRows = async () => {
     const q = new URLSearchParams({
@@ -58,7 +102,8 @@ export const DatabaseExplorerPage: React.FC = () => {
     apiRequest<{ tables: typeof schema }>('/database/schema')
       .then((res) => setSchema(res.tables))
       .catch(() => {});
-  }, []);
+    if (isAdmin) fetchBackups();
+  }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleSort = (col: string) => {
     if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -95,6 +140,17 @@ export const DatabaseExplorerPage: React.FC = () => {
           >
             <Layers className="w-3.5 h-3.5" /> Struktur Tabel
           </button>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setTab('backup');
+                fetchBackups();
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium ${tab === 'backup' ? 'bg-appleBlue text-white' : 'bg-white/10'}`}
+            >
+              <HardDriveDownload className="w-3.5 h-3.5" /> Backup Database
+            </button>
+          )}
           <a
             href={getExportUrl(`/database/export?format=csv&dataScope=${dataScope}&turbineCode=${turbineCode}`)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 text-xs font-medium hover:bg-appleBlue/20"
@@ -213,7 +269,7 @@ export const DatabaseExplorerPage: React.FC = () => {
             </div>
           </div>
         </>
-      ) : (
+      ) : tab === 'schema' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Object.entries(schema).map(([tableName, cols]) => (
             <div key={tableName} className="glass-card p-4">
@@ -228,6 +284,83 @@ export const DatabaseExplorerPage: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="glass-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sysGreen" /> Backup Snapshot Database (.SQL)
+              </h3>
+              <p className="text-xs text-slate-400 max-w-2xl">
+                Membuat cadangan penuh seluruh tabel turbin, konfigurasi, pengaturan institusi (non-secret), telemetri sensor, analisis performa, anomali, notifikasi, dan laporan dalam format SQL yang dapat langsung di-restore ke PostgreSQL.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                onClick={handleCreateBackup}
+                disabled={creatingBackup}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-appleBlue hover:bg-blue-600 disabled:opacity-50 text-white text-xs font-semibold transition"
+              >
+                <HardDriveDownload className="w-4 h-4" />
+                <span>{creatingBackup ? 'Membuat Backup...' : 'Simpan Backup di Server'}</span>
+              </button>
+              <a
+                href={getExportUrl('/database/backup/download')}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sysGreen/15 hover:bg-sysGreen/25 text-sysGreen text-xs font-semibold transition"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Backup Sekarang (.sql)</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="glass-card overflow-x-auto">
+            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+              <span className="text-xs font-semibold">Riwayat File Backup Tersimpan di Server ({backups.length})</span>
+              <button
+                onClick={fetchBackups}
+                className="inline-flex items-center gap-1 text-xs text-appleBlue hover:underline"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              </button>
+            </div>
+            <table className="w-full text-xs text-left">
+              <thead className="border-b border-white/10 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th className="p-3">Nama File Backup</th>
+                  <th className="p-3">Ukuran</th>
+                  <th className="p-3">Dibuat (WIB)</th>
+                  <th className="p-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 tabular-nums">
+                {backups.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-6 text-center text-slate-400">
+                      Belum ada file backup tersimpan di server. Klik "Simpan Backup di Server" untuk membuat cadangan pertama.
+                    </td>
+                  </tr>
+                ) : (
+                  backups.map((b) => (
+                    <tr key={b.filename} className="hover:bg-white/5">
+                      <td className="p-3 font-mono font-medium">{b.filename}</td>
+                      <td className="p-3">{(b.size_bytes / 1024).toFixed(1)} KB</td>
+                      <td className="p-3">{formatWIB(b.created_at)}</td>
+                      <td className="p-3 text-right">
+                        <a
+                          href={getExportUrl(`/database/backups/${encodeURIComponent(b.filename)}`)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-appleBlue/15 text-appleBlue hover:bg-appleBlue/25 font-medium"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Download
+                        </a>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

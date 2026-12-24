@@ -144,6 +144,7 @@ router.get('/realtime', requireAuth, async (req: Request, res: Response) => {
   const user = req.user!;
   const turbineId = String(req.query.turbineId || '');
   let minutes = Number(req.query.minutes || 15);
+  if (!Number.isFinite(minutes)) minutes = 15;
   if (user.role === 'guest') {
     minutes = Math.min(Math.max(minutes, 1), 15); // Ketat untuk Guest
   } else {
@@ -151,7 +152,7 @@ router.get('/realtime', requireAuth, async (req: Request, res: Response) => {
   }
 
   const isDemo = req.query.mode === 'actual' ? false : demoSimulator.isEnabled();
-  const params: unknown[] = [isDemo, minutes];
+  const params: unknown[] = [isDemo, String(minutes)];
   let turbineFilter = '';
 
   if (turbineId) {
@@ -162,23 +163,56 @@ router.get('/realtime', requireAuth, async (req: Request, res: Response) => {
     turbineFilter += ' AND t.guest_visible = TRUE';
   }
 
+  // Bucket agregasi otomatis agar rentang 1m..24j selalu penuh sampai NOW()
+  // dan menggabungkan payload MQTT skalar yang terpisah (voltage, current, power, wind_speed)
+  const bucketSec =
+    minutes <= 1
+      ? 2
+      : minutes <= 5
+      ? 5
+      : minutes <= 15
+      ? 10
+      : minutes <= 30
+      ? 20
+      : minutes <= 60
+      ? 30
+      : minutes <= 360
+      ? 180
+      : 600;
+
   const result = await query(
-    `SELECT sr.recorded_at, t.turbine_code, t.name AS turbine_name, sr.turbine_id,
-            sr.voltage, sr.current, sr.power, sr.wind_speed, sr.rpm, sr.energy_kwh,
-            sr.temperature, sr.humidity, sr.pressure, sr.power_coefficient, sr.turbine_efficiency,
-            sr.operating_status, sr.performance_class, sr.is_demo
+    `SELECT to_timestamp(floor(extract(epoch from sr.recorded_at) / ${bucketSec}) * ${bucketSec}) AT TIME ZONE 'UTC' AS recorded_at,
+            t.turbine_code,
+            t.name AS turbine_name,
+            sr.turbine_id,
+            ROUND(AVG(sr.voltage)::numeric, 2)::float AS voltage,
+            ROUND(AVG(sr.current)::numeric, 3)::float AS current,
+            ROUND(AVG(sr.power)::numeric, 2)::float AS power,
+            ROUND(AVG(sr.wind_speed)::numeric, 2)::float AS wind_speed,
+            ROUND(AVG(sr.rpm)::numeric, 1)::float AS rpm,
+            MAX(sr.energy_kwh)::float AS energy_kwh,
+            ROUND(AVG(sr.temperature)::numeric, 1)::float AS temperature,
+            ROUND(AVG(sr.humidity)::numeric, 1)::float AS humidity,
+            ROUND(AVG(sr.pressure)::numeric, 1)::float AS pressure,
+            ROUND(AVG(sr.power_coefficient)::numeric, 4)::float AS power_coefficient,
+            ROUND(AVG(sr.turbine_efficiency)::numeric, 2)::float AS turbine_efficiency,
+            MAX(sr.operating_status) AS operating_status,
+            MAX(sr.performance_class) AS performance_class,
+            BOOL_OR(sr.is_demo) AS is_demo
      FROM sensor_readings sr
      JOIN turbines t ON t.id = sr.turbine_id
      WHERE sr.is_demo = $1
        AND sr.recorded_at >= NOW() - ($2 || ' minutes')::interval
        ${turbineFilter}
-     ORDER BY sr.recorded_at ASC
+     GROUP BY 1, t.turbine_code, t.name, sr.turbine_id
+     ORDER BY 1 ASC
      LIMIT 1500`,
     params
   );
 
   res.json({
     window_minutes: minutes,
+    bucket_seconds: bucketSec,
     demo_mode: isDemo,
     readings: result.rows,
   });
@@ -196,9 +230,18 @@ router.get('/history', requireRoles('super_admin', 'researcher'), async (req: Re
     return;
   }
 
-  const spanHours = (to.getTime() - from.getTime()) / 3600000;
-  // Agregasi otomatis untuk rentang waktu panjang agar responsif
-  const bucketSeconds = spanHours > 168 ? 3600 : spanHours > 24 ? 900 : spanHours > 6 ? 300 : 0;
+  const spanHours = Math.max(0.01, (to.getTime() - from.getTime()) / 3600000);
+  // Agregasi otomatis untuk semua rentang agar selalu mencakup seluruh periode hingga 'to'
+  const bucketSeconds =
+    spanHours > 168
+      ? 3600
+      : spanHours > 24
+      ? 900
+      : spanHours > 6
+      ? 300
+      : spanHours > 2
+      ? 60
+      : 15;
 
   const params: unknown[] = [from.toISOString(), to.toISOString(), dataScope === 'demo'];
   let turbineClause = '';

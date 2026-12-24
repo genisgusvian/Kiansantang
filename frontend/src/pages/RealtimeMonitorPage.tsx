@@ -29,23 +29,47 @@ export const RealtimeMonitorPage: React.FC = () => {
 
   useEffect(() => {
     if (!currentId) return;
-    apiRequest<{ readings: TelemetryPoint[] }>(`/telemetry/realtime?turbineId=${currentId}&minutes=${windowMin}`)
-      .then((res) => setRangeData(res.readings))
-      .catch(() => {});
+    let active = true;
+    const fetchRange = () => {
+      apiRequest<{ readings: TelemetryPoint[] }>(`/telemetry/realtime?turbineId=${currentId}&minutes=${windowMin}`)
+        .then((res) => {
+          if (active) setRangeData(res.readings);
+        })
+        .catch(() => {});
+    };
+
+    fetchRange();
+    const pollMs = windowMin <= 15 ? 5000 : windowMin <= 60 ? 15000 : 30000;
+    const timer = setInterval(fetchRange, pollMs);
 
     apiRequest<{ summaries: { turbine_id: string; summary_id: string; classification: string; recommendations: string[] }[] }>(
       '/analytics/intelligence'
     )
       .then((res) => {
+        if (!active) return;
         const match = res.summaries.find((s) => s.turbine_id === currentId);
         setIntelSummary(match || null);
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, [currentId, windowMin]);
 
   const series = useMemo(() => {
-    const live = liveSeriesByTurbine[currentId] || [];
-    return windowMin <= 15 && live.length > 0 ? live : rangeData;
+    if (windowMin <= 15) {
+      const cutoff = Date.now() - windowMin * 60 * 1000;
+      const liveFiltered = (liveSeriesByTurbine[currentId] || []).filter(
+        (p) => new Date(p.recorded_at).getTime() >= cutoff
+      );
+      if (rangeData.length > 0 && rangeData.length >= liveFiltered.length) {
+        return rangeData;
+      }
+      return liveFiltered.length > 0 ? liveFiltered : rangeData;
+    }
+    return rangeData;
   }, [currentId, liveSeriesByTurbine, rangeData, windowMin]);
 
   const prevPoint = series.length >= 2 ? series[series.length - 2] : null;
@@ -84,7 +108,11 @@ export const RealtimeMonitorPage: React.FC = () => {
       grid: { left: 52, right: 24, top: 24, bottom: 32 },
       xAxis: {
         type: 'category',
-        data: series.map((p) => formatWIB(p.recorded_at, false).replace(' WIB', '')),
+        data: series.map((p) =>
+          windowMin >= 360
+            ? formatWIB(p.recorded_at, true).replace(' WIB', '')
+            : formatWIB(p.recorded_at, false).replace(' WIB', '')
+        ),
       },
       yAxis: { type: 'value', name: meta.unit },
       series: [
@@ -92,6 +120,7 @@ export const RealtimeMonitorPage: React.FC = () => {
           name: meta.label,
           type: 'line',
           smooth: true,
+          connectNulls: true,
           showSymbol: false,
           lineStyle: { width: 2.5, color: meta.color },
           itemStyle: { color: meta.color },

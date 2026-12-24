@@ -26,7 +26,9 @@ export async function attachSession(req: Request, _res: Response, next: NextFunc
     const cookieSid = req.cookies?.[SESSION_COOKIE_NAME];
     const bearerSid = extractBearerToken(req.headers.authorization);
     const exportQuerySid =
-      req.method === 'GET' && req.path.includes('/export') && typeof req.query?.token === 'string'
+      req.method === 'GET' &&
+      (req.path.includes('/export') || req.path.includes('/backup')) &&
+      typeof req.query?.token === 'string'
         ? req.query.token
         : null;
     const sid = (typeof cookieSid === 'string' && cookieSid) ? cookieSid : (bearerSid || exportQuerySid);

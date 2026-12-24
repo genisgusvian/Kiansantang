@@ -1,7 +1,10 @@
 import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
 import ExcelJS from 'exceljs';
 import { query } from '../config/database';
-import { requireRoles } from '../middleware/auth';
+import { env } from '../config/env';
+import { requireRoles, requireCsrf } from '../middleware/auth';
 import { logAudit } from '../middleware/audit';
 import { demoSimulator } from '../services/demoSimulator';
 
@@ -219,6 +222,160 @@ router.get('/export', requireRoles('super_admin', 'researcher'), async (req: Req
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="kiansantang-telemetry-${Date.now()}.csv"`);
   res.send([header, ...lines].join('\n'));
+});
+
+// ==============================================================================
+// Database Backup Endpoints (Super Administrator Only)
+// ==============================================================================
+const BACKUP_TABLES = [
+  'turbines',
+  'turbine_locations',
+  'turbine_configurations',
+  'turbine_status',
+  'system_settings',
+  'sensor_readings',
+  'performance_analysis',
+  'anomaly_events',
+  'notifications',
+  'reports',
+];
+
+function getBackupDir(): string {
+  const dir = path.resolve(env.uploadDir, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function sqlLiteral(val: unknown): string {
+  if (val === null || val === undefined) return 'NULL';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+  if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+  if (val instanceof Date) return `'${val.toISOString()}'`;
+  if (Array.isArray(val)) {
+    const items = val.map((v) => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',');
+    return `'{${items.replace(/'/g, "''")}}'`;
+  }
+  if (typeof val === 'object') {
+    return `'${JSON.stringify(val).replace(/'/g, "''")}'::jsonb`;
+  }
+  return `'${String(val).replace(/'/g, "''")}'`;
+}
+
+async function generateSqlBackup(): Promise<{
+  filename: string;
+  filepath: string;
+  size_bytes: number;
+  rows_count: number;
+  tables_count: number;
+  created_at: string;
+}> {
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  const filename = `kiansantang-backup-${stamp}.sql`;
+  const filepath = path.join(getBackupDir(), filename);
+
+  const chunks: string[] = [
+    `-- ==============================================================================`,
+    `-- KIANSANTANG — Database Backup Snapshot (CITA ITB)`,
+    `-- Generated at: ${now.toISOString()}`,
+    `-- ==============================================================================`,
+    `BEGIN;`,
+    ``,
+  ];
+
+  let totalRows = 0;
+
+  for (const table of BACKUP_TABLES) {
+    // Jangan sertakan secret kredensial pada system_settings
+    const whereClause = table === 'system_settings' ? 'WHERE is_secret = FALSE' : '';
+    const limitClause = table === 'sensor_readings' ? 'ORDER BY recorded_at DESC LIMIT 50000' : '';
+    const res = await query<Record<string, unknown>>(`SELECT * FROM ${table} ${whereClause} ${limitClause}`);
+    chunks.push(`-- Table: ${table} (${res.rows.length} rows)`);
+
+    for (const row of res.rows) {
+      const cols = Object.keys(row);
+      const colList = cols.map((c) => `"${c}"`).join(', ');
+      const valList = cols.map((c) => sqlLiteral(row[c])).join(', ');
+      chunks.push(`INSERT INTO ${table} (${colList}) VALUES (${valList}) ON CONFLICT DO NOTHING;`);
+      totalRows += 1;
+    }
+    chunks.push('');
+  }
+
+  chunks.push(`COMMIT;`);
+  const content = chunks.join('\n');
+  fs.writeFileSync(filepath, content, 'utf8');
+  const stat = fs.statSync(filepath);
+
+  return {
+    filename,
+    filepath,
+    size_bytes: stat.size,
+    rows_count: totalRows,
+    tables_count: BACKUP_TABLES.length,
+    created_at: now.toISOString(),
+  };
+}
+
+router.get('/backups', requireRoles('super_admin'), async (_req: Request, res: Response) => {
+  const dir = getBackupDir();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => /^kiansantang-backup-[\w.-]+\.sql(\.gz)?$/.test(f))
+    .map((filename) => {
+      const stat = fs.statSync(path.join(dir, filename));
+      return {
+        filename,
+        size_bytes: stat.size,
+        created_at: stat.mtime.toISOString(),
+      };
+    })
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  res.json({ backups: files });
+});
+
+router.post('/backup/create', requireRoles('super_admin'), requireCsrf, async (req: Request, res: Response) => {
+  const meta = await generateSqlBackup();
+  await logAudit(req, 'create_database_backup', 'database', meta.filename, {
+    size_bytes: meta.size_bytes,
+    rows_count: meta.rows_count,
+  });
+  res.status(201).json({
+    filename: meta.filename,
+    size_bytes: meta.size_bytes,
+    rows_count: meta.rows_count,
+    tables_count: meta.tables_count,
+    created_at: meta.created_at,
+  });
+});
+
+router.get('/backup/download', requireRoles('super_admin'), async (req: Request, res: Response) => {
+  const meta = await generateSqlBackup();
+  await logAudit(req, 'download_database_backup', 'database', meta.filename, {
+    size_bytes: meta.size_bytes,
+    rows_count: meta.rows_count,
+  });
+  res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${meta.filename}"`);
+  fs.createReadStream(meta.filepath).pipe(res);
+});
+
+router.get('/backups/:filename', requireRoles('super_admin'), async (req: Request, res: Response) => {
+  const filename = String(req.params.filename || '');
+  if (!/^kiansantang-backup-[\w.-]+\.sql(\.gz)?$/.test(filename)) {
+    res.status(400).json({ error: 'Nama file backup tidak valid.' });
+    return;
+  }
+  const filepath = path.join(getBackupDir(), filename);
+  if (!fs.existsSync(filepath)) {
+    res.status(404).json({ error: 'File backup tidak ditemukan.' });
+    return;
+  }
+  await logAudit(req, 'download_database_backup', 'database', filename);
+  res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  fs.createReadStream(filepath).pipe(res);
 });
 
 export default router;

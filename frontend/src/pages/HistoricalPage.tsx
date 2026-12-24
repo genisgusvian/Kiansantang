@@ -22,14 +22,19 @@ interface HistoryStats {
   total_energy_kwh: number;
 }
 
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export const HistoricalPage: React.FC = () => {
   const { turbines, summary } = useRealtime();
   const navigate = useNavigate();
 
   const [turbineId, setTurbineId] = useState('');
-  const [parameter, setParameter] = useState<'power' | 'voltage' | 'current' | 'wind_speed' | 'rpm'>('power');
-  const [from, setFrom] = useState(() => new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 16));
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 16));
+  const [parameter, setParameter] = useState<'power' | 'voltage' | 'current' | 'wind_speed' | 'rpm'>('voltage');
+  const [from, setFrom] = useState(() => toLocalDateTimeInput(new Date(Date.now() - 24 * 3600 * 1000)));
+  const [to, setTo] = useState(() => toLocalDateTimeInput(new Date()));
   const [dataScope, setDataScope] = useState<'demo' | 'actual'>(summary?.demo_mode ? 'demo' : 'actual');
   const [readings, setReadings] = useState<TelemetryPoint[]>([]);
   const [stats, setStats] = useState<HistoryStats | null>(null);
@@ -77,6 +82,7 @@ export const HistoricalPage: React.FC = () => {
           name: parameter.toUpperCase(),
           type: 'line',
           smooth: true,
+          connectNulls: true,
           showSymbol: false,
           lineStyle: { width: 2, color: '#007AFF' },
           areaStyle: { opacity: 0.14 },
